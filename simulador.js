@@ -42,7 +42,7 @@
   const DEFAULTS = {
     view: 'basico',
     lastAdv: 'curva',
-    project: { name: 'Aula de ejemplo', client: '', place: 'Culiacán, Sinaloa', company: 'SVOLTS Ingeniería Solar', author: 'Rodrigo Espada' },
+    project: { name: 'Aula de ejemplo', client: '', place: 'Culiacán, Sinaloa', company: 'SVOLTS Ingeniería Solar', author: 'Rodrigo Espada Camarena', studentId: 'A01742679' },
     basic: { kwh: 500, period: 2, by: 'consumo', n: 10, panelW: 0 },
     vi: { g: 1000, ta: 25, noct: 45, tcIsc: 0.05, ns: 1, np: 1, r: 3, mppt: false, src: 'catalogo', manual: { voc: 52.07, isc: 15.11, vmp: 43.51, imp: 14.25, tcVoc: -0.26 } },
     loads: clone(EXAMPLE_LOADS),
@@ -67,6 +67,9 @@
         else s[k] = saved[k];
       });
       if (!Array.isArray(s.loads)) s.loads = clone(EXAMPLE_LOADS);
+      // versiones anteriores guardaban el nombre corto y no tenían matrícula
+      if (s.project.author === 'Rodrigo Espada') s.project.author = DEFAULTS.project.author;
+      if (!s.project.studentId) s.project.studentId = DEFAULTS.project.studentId;
     }
     return s;
   }
@@ -709,12 +712,26 @@
     const verdict = fails ? 'Hay ' + fails + ' prueba(s) que no cumplen. Esta configuración no debe ofrecerse sin corregirla.' : warns ? 'Todas las pruebas críticas cumplen; hay ' + warns + ' punto(s) por revisar.' : 'Todas las pruebas de compatibilidad con los datos disponibles cumplen.';
     const yrs = [1, 5, 10, 15, 20, 25];
     let h = '';
+    const kwp = M.pdcW / 1000;
+    const sysTxt = M.modeBat && M.bat && M.bat.valid ? 'con banco de baterías' : 'interconectado a la red';
+    // Portada: marca, propuesta, cliente y responsable (nombre completo y matrícula)
+    h += '<section class="rp-cover">' +
+      '<div class="rp-cover__top"><img src="assets/logo.png" alt="SVOLTS Ingeniería Solar" class="rp-cover__logo"><span class="rp-cover__date">' + esc(date) + '</span></div>' +
+      '<div class="rp-cover__main"><p class="rp-cover__kicker">Propuesta técnico-comercial</p>' +
+      '<h1 class="rp-cover__title">' + esc(p.name || 'Sistema fotovoltaico') + '</h1>' +
+      '<p class="rp-cover__sub">Sistema fotovoltaico de ' + nf(kwp, 2) + ' kWp ' + sysTxt + '</p>' +
+      '<div class="rp-cover__kpis"><div><span>Inversión estimada</span><strong>' + money(M.costs.total) + '</strong></div>' +
+      '<div><span>Ahorro del primer año</span><strong>' + money(M.cash.firstYearSaving) + '</strong></div>' +
+      '<div><span>Recuperación</span><strong>' + (pb != null ? nf(pb, 1) + ' años' : 'Más de 25 años') + '</strong></div></div></div>' +
+      '<dl class="rp-cover__meta"><div><dt>Cliente</dt><dd>' + esc(p.client || '—') + '</dd></div><div><dt>Ubicación</dt><dd>' + esc(p.place || '—') + '</dd></div><div><dt>Presenta</dt><dd>' + esc(p.company || '—') + '</dd></div></dl>' +
+      '<div class="rp-cover__author"><span class="rp-cover__label">Elaboró</span><strong>' + esc(p.author || '—') + '</strong><span>Matrícula ' + esc(p.studentId || '—') + '</span><span>Ingeniería Industrial · Tecnológico de Monterrey</span></div>' +
+      '<p class="rp-cover__note">Proyecto académico del estudiante. Dimensionamiento y cotización preliminares generados con el simulador de SVOLTS.</p>' +
+      '</section>';
     h += '<header class="rp-head"><div><img src="assets/logo.png" alt="" class="rp-logo"><p class="rp-company">' + esc(p.company || '') + '</p></div>' +
       '<div class="rp-meta"><strong>Propuesta técnico-comercial preliminar</strong><span>' + esc(date) + '</span></div></header>';
     h += '<h1 class="rp-title">' + esc(p.name || 'Sistema fotovoltaico') + '</h1>';
-    h += '<dl class="rp-info"><div><dt>Cliente</dt><dd>' + esc(p.client || '—') + '</dd></div><div><dt>Ubicación</dt><dd>' + esc(p.place || '—') + '</dd></div><div><dt>Elaboró</dt><dd>' + esc(p.author || '—') + '</dd></div></dl>';
-
-    h += '<section class="rp-sec"><h2>Resumen para decidir</h2><div class="rp-kpis">' +
+    h += '<dl class="rp-info"><div><dt>Cliente</dt><dd>' + esc(p.client || '—') + '</dd></div><div><dt>Ubicación</dt><dd>' + esc(p.place || '—') + '</dd></div><div><dt>Elaboró</dt><dd>' + esc(p.author || '—') + (p.studentId ? '<br><span class="rp-small">Matrícula ' + esc(p.studentId) + '</span>' : '') + '</dd></div></dl>';
+    h += '<section class="rp-sec"><h2>Resumen ejecutivo</h2><div class="rp-kpis">' +
       '<div><span>Inversión estimada</span><strong>' + money(M.costs.total) + '</strong></div>' +
       '<div><span>Ahorro del primer año</span><strong>' + money(M.cash.firstYearSaving) + '</strong></div>' +
       '<div><span>Recuperación</span><strong>' + (pb != null ? nf(pb, 1) + ' años' : 'Más de 25 años') + '</strong></div>' +
@@ -723,9 +740,11 @@
       (pb != null ? 'la inversión se recuperaría en aproximadamente <strong>' + nf(pb, 1) + ' años</strong>.' : 'con estos supuestos la inversión no se recuperaría dentro de 25 años.') + '</p>' +
       '<p class="rp-gloss"><strong>Cómo leerlo.</strong> Un kW mide qué tanta potencia se usa en un instante; un kWh es esa potencia sostenida durante una hora y es lo que cobra la CFE. Un kWp es la potencia máxima de los paneles bajo condiciones de prueba. El tiempo de recuperación es el año en que lo ahorrado iguala lo invertido.</p></section>';
 
-    h += '<section class="rp-sec"><h2>Consumo del espacio</h2><table class="rp-table"><thead><tr><th>Equipo</th><th class="num">Cant.</th><th class="num">W c/u</th><th class="num">h/día</th><th class="num">Energía diaria</th></tr></thead><tbody>' +
+    h += '<section class="rp-sec"><h2>Análisis del consumo eléctrico del aula</h2><table class="rp-table"><thead><tr><th>Equipo</th><th class="num">Cant.</th><th class="num">W c/u</th><th class="num">h/día</th><th class="num">Energía diaria</th></tr></thead><tbody>' +
       M.loads.rows.map((r) => '<tr><td>' + esc(r.name || '—') + '</td><td class="num">' + nf(r.qty, 0) + '</td><td class="num">' + nf(r.watts) + '</td><td class="num">' + nf(r.hours, 1) + '</td><td class="num">' + nf(r.energyWh / 1000, 2) + ' kWh</td></tr>').join('') +
-      '</tbody><tfoot><tr><th colspan="4" scope="row">Total por día de uso (' + nf(M.loads.installedW / 1000, 2) + ' kW instalados, ' + nf(M.loads.demandW / 1000, 2) + ' kW de demanda simultánea)</th><td class="num">' + nf(M.loads.energyDayKWh, 2) + ' kWh</td></tr></tfoot></table></section>';
+      '</tbody><tfoot><tr><th colspan="4" scope="row">Total por día de uso (' + nf(M.loads.installedW / 1000, 2) + ' kW instalados, ' + nf(M.loads.demandW / 1000, 2) + ' kW de demanda simultánea)</th><td class="num">' + nf(M.loads.energyDayKWh, 2) + ' kWh</td></tr></tfoot></table>' +
+      '<h3>¿En qué se va la energía del aula?</h3>' + consumptionBarsSVG(M.loads.rows) +
+      '<p class="rp-small">Energía de un día de uso por equipo. ' + nf(s.params.daysPerYear) + ' días de uso al año: ' + nf(M.loads.annualKWh, 0) + ' kWh. Factor de simultaneidad ' + nf(s.params.simultaneity, 2) + ' y tensión de ' + nf(s.params.acVolts) + ' V.</p></section>';
 
     h += '<section class="rp-sec"><h2>Sistema propuesto</h2><ul class="rp-list">' +
       (M.panel ? '<li><strong>Paneles:</strong> ' + M.nInstalled + ' × ' + esc(M.panel.brand + ' ' + M.panel.model) + ', ' + nf(M.panel.pmax) + ' W. Configuración: ' + (M.cfg && M.cfg.ns ? M.cfg.ns + ' en serie × ' + M.cfg.np + ' cadena(s) en paralelo' : '—') + '.</li>' : '') +
@@ -734,16 +753,17 @@
       '</ul>' +
       (M.cfg && M.cfg.ns && M.panel ? '<div class="rp-diagram">' + arrayDiagramSVG(M.cfg.ns, M.cfg.np, M.cfg.ns * M.panel.vmp, M.cfg.np * M.panel.imp, M.panel) + '</div>' : '') +
       '<h3>Verificación de compatibilidad</h3><p class="rp-verdict">' + esc(verdict) + (unknown ? ' ' + unknown + ' prueba(s) no pudieron evaluarse por falta de datos en la ficha.' : '') + '</p>' +
-      '<table class="rp-table"><thead><tr><th>Prueba</th><th>Resultado</th><th>Detalle</th></tr></thead><tbody>' +
+      '<table class="rp-table"><thead><tr><th>Prueba</th><th class="nowrap">Resultado</th><th>Detalle</th></tr></thead><tbody>' +
       allChecks.map((c) => '<tr><td>' + esc(c.label) + '</td><td><span class="spill spill--' + c.status + '">' + STATUS_TXT[c.status] + '</span></td><td>' + esc(c.detail) + '</td></tr>').join('') + '</tbody></table></section>';
 
-    h += '<section class="rp-sec rp-break"><h2>Inversión</h2><table class="rp-table"><thead><tr><th>Concepto</th><th class="num">Cant.</th><th class="num">Precio unitario</th><th class="num">Importe</th></tr></thead><tbody>' +
+    h += specsHTML(M, s);
+    h += '<section class="rp-sec rp-break"><h2>Presupuesto</h2><table class="rp-table"><thead><tr><th>Concepto</th><th class="num">Cant.</th><th class="num">Precio unitario</th><th class="num">Importe</th></tr></thead><tbody>' +
       items.map((i) => '<tr><td>' + esc(i.desc) + '</td><td class="num">' + i.qty + '</td><td class="num">' + money(i.unit, 2) + '</td><td class="num">' + money(i.total, 2) + '</td></tr>').join('') +
       '<tr><td colspan="3">Instalación y accesorios (' + nf(M.costs.installPct) + ' % del equipo)</td><td class="num">' + money(M.costs.install, 2) + '</td></tr>' +
       (M.costs.ivaPct > 0 ? '<tr><td colspan="3">IVA (' + nf(M.costs.ivaPct) + ' %)</td><td class="num">' + money(M.costs.iva, 2) + '</td></tr>' : '') +
       '</tbody><tfoot><tr><th scope="row" colspan="3">Total estimado (MXN)</th><td class="num">' + money(M.costs.total, 2) + '</td></tr></tfoot></table></section>';
 
-    h += '<section class="rp-sec"><h2>Retorno de la inversión</h2><div class="rp-chart">' + cashChartSVG(M, 'rp') + '</div>' +
+    h += '<section class="rp-sec"><h2>Ahorro y recuperación de la inversión</h2><p>Con ' + money(s.econ.tariff, 2) + ' por kWh, la energía solar aprovechada (' + nf(e.selfKWh, 0) + ' kWh al año) ahorra <strong>' + money(M.cash.firstYearSaving) + '</strong> el primer año. La gráfica muestra el dinero acumulado: empieza en menos la inversión y sube con el ahorro de cada año; donde cruza cero, la inversión ya se pagó.</p><div class="rp-chart">' + cashChartSVG(M, 'rp') + '</div>' +
       '<table class="rp-table rp-table--years"><thead><tr><th>Año</th>' + yrs.map((y) => '<th class="num">' + y + '</th>').join('') + '</tr></thead><tbody>' +
       '<tr><th scope="row">Ahorro del año</th>' + yrs.map((y) => '<td class="num">' + money(M.cash.rows[y - 1].saving) + '</td>').join('') + '</tr>' +
       '<tr><th scope="row">Acumulado</th>' + yrs.map((y) => '<td class="num">' + money(M.cash.rows[y - 1].cumulative) + '</td>').join('') + '</tr></tbody></table></section>';
@@ -759,10 +779,84 @@
       '</ul></section>';
 
     const used = items.map((i) => i.item).filter(Boolean);
-    h += '<section class="rp-sec"><h2>Productos y fuentes consultadas</h2><table class="rp-table rp-table--src"><thead><tr><th>Producto</th><th>Proveedor</th><th class="num">Precio</th><th>Consulta</th></tr></thead><tbody>' +
+    h += '<section class="rp-sec"><h2>Anexo A · Productos, proveedores y fuentes</h2><table class="rp-table rp-table--src"><thead><tr><th>Producto</th><th>Proveedor</th><th class="num">Precio</th><th class="nowrap">Consulta</th></tr></thead><tbody>' +
       used.map((i) => '<tr><td><strong>' + esc(i.brand + ' ' + i.model) + '</strong><br><a href="' + esc(safeUrl(i.url)) + '">' + esc(shortUrl(i.url)) + '</a>' + (safeUrl(i.specsUrl) ? '<br>Ficha: <a href="' + esc(safeUrl(i.specsUrl)) + '">' + esc(shortUrl(i.specsUrl)) + '</a>' : '') + '</td><td>' + esc(i.supplier) + '</td><td class="num">' + money(i.price, 2) + '</td><td>' + esc(fmtDate(i.consulted)) + '</td></tr>').join('') +
       '</tbody></table><p class="rp-small">Los precios corresponden a la fecha de consulta y pueden cambiar. Confirma existencias y si incluyen IVA con el proveedor antes de comprar.</p></section>';
+    h += '<section class="rp-sec"><h2>Anexo B · Referencias técnicas y ecuaciones</h2><ul class="rp-list rp-list--small">' +
+      '<li>Fichas técnicas de los fabricantes de cada componente (enlaces en el Anexo A): valores eléctricos en condiciones estándar de prueba (STC: 1000 W/m², 25 °C, AM 1.5).</li>' +
+      '<li>NOM-001-SEDE-2012, Instalaciones eléctricas (utilización), artículo 690: sistemas solares fotovoltaicos. El diseño de protecciones y conductores debe hacerse conforme a esta norma.</li>' +
+      '<li>Horas solar pico: valor editable del simulador (' + nf(s.site.hsp, 1) + ' kWh/m²/día). Para un proyecto ejecutivo se recomienda tomarlo de PVGIS (Centro Común de Investigación de la Comisión Europea) o de NASA POWER para la ubicación exacta.</li>' +
+      '<li>Costo de la electricidad: capturado por el usuario en MXN/kWh a partir de su recibo de CFE.</li>' +
+      '</ul><table class="rp-table rp-table--eq"><thead><tr><th>Cálculo</th><th>Ecuación</th></tr></thead><tbody>' +
+      '<tr><td>Energía de cada equipo</td><td>E = cantidad × potencia × horas</td></tr>' +
+      '<tr><td>Corriente</td><td>I = P / V</td></tr>' +
+      '<tr><td>Potencia fotovoltaica necesaria</td><td>P<sub>FV</sub> = E<sub>día</sub> / (HSP × PR)</td></tr>' +
+      '<tr><td>Número de paneles</td><td>N = ⌈ P<sub>FV</sub> / P<sub>panel</sub> ⌉</td></tr>' +
+      '<tr><td>Voltaje del arreglo en frío</td><td>V<sub>oc,frío</sub> = N<sub>s</sub> × V<sub>oc</sub> × [1 + β(T<sub>mín</sub> − 25 °C)] ≤ V<sub>máx, inversor</sub></td></tr>' +
+      '<tr><td>Corriente del arreglo</td><td>I = N<sub>p</sub> × I<sub>mp</sub> ≤ I<sub>máx</sub> por MPPT</td></tr>' +
+      '<tr><td>Banco de baterías</td><td>E<sub>nom</sub> = E<sub>día</sub> × días / (η<sub>inv</sub> × DoD); módulos en serie = V<sub>bus</sub> / V<sub>módulo</sub></td></tr>' +
+      '<tr><td>Recuperación</td><td>Año en que el ahorro acumulado iguala la inversión</td></tr>' +
+      '</tbody></table></section>';
     return h;
+  }
+
+  /* Especificaciones de los componentes elegidos y valores eléctricos del arreglo. */
+  function specsHTML(M, s) {
+    const row = (k, v) => '<tr><th scope="row">' + k + '</th><td>' + v + '</td></tr>';
+    const fx = (v, d, u) => (v == null || v === '' || !isFinite(Number(v)) ? 'Sin dato en la ficha' : nf(v, d) + (u ? ' ' + u : ''));
+    let h = '<section class="rp-sec"><h2>Especificaciones técnicas de los componentes</h2><div class="rp-specs">';
+    const pn = M.panel;
+    if (pn) {
+      h += '<div class="rp-spec"><h3>Panel solar</h3><p class="rp-spec__name">' + esc(pn.brand + ' ' + pn.model) + '</p><table class="rp-table rp-table--kv"><tbody>' +
+        row('Potencia máxima (Pmax)', fx(pn.pmax, 0, 'W')) + row('Voltaje de circuito abierto (Voc)', fx(pn.voc, 2, 'V')) +
+        row('Corriente de cortocircuito (Isc)', fx(pn.isc, 2, 'A')) + row('Voltaje de máxima potencia (Vmp)', fx(pn.vmp, 2, 'V')) +
+        row('Corriente de máxima potencia (Imp)', fx(pn.imp, 2, 'A')) + row('Coeficiente de Voc', fx(pn.tcVoc, 2, '%/°C')) +
+        row('Dimensiones', esc(pn.dims || 'Sin dato en la ficha')) + '</tbody></table></div>';
+    }
+    const iv = M.inverter;
+    if (iv) {
+      h += '<div class="rp-spec"><h3>Inversor</h3><p class="rp-spec__name">' + esc(iv.brand + ' ' + iv.model) + '</p><table class="rp-table rp-table--kv"><tbody>' +
+        row('Tipo', iv.type === 'aislado48' ? 'Inversor cargador para baterías de ' + nf(iv.vbat) + ' V' : 'Interconectado a la red') +
+        row('Potencia de salida (CA)', fx(iv.pacW / 1000, 1, 'kW')) + row('Salida', esc(iv.acOut || '—')) +
+        row('Voltaje máximo de entrada (CD)', fx(iv.vdcMax, 0, 'V')) + row('Ventana MPPT', fx(iv.mpptMin, 0) + '–' + fx(iv.mpptMax, 0, 'V')) +
+        row('Número de MPPT', fx(iv.nMppt, 0)) + row('Corriente máx. por MPPT', fx(iv.impMax, 1, 'A')) +
+        row('Potencia FV máxima de entrada', fx(iv.pdcMax / 1000, 1, 'kW')) +
+        (iv.type === 'aislado48' ? row('Corriente máx. de carga solar', fx(iv.iChargePvMax, 0, 'A')) : '') + '</tbody></table></div>';
+    }
+    const bt = M.battery;
+    if (M.modeBat && bt && M.bat && M.bat.valid) {
+      h += '<div class="rp-spec"><h3>Batería</h3><p class="rp-spec__name">' + esc(bt.brand + ' ' + bt.model) + '</p><table class="rp-table rp-table--kv"><tbody>' +
+        row('Voltaje nominal', fx(bt.vnom, 0, 'V')) + row('Energía por módulo', fx(bt.kwh, 1, 'kWh')) + row('Profundidad de descarga utilizable', fx(bt.dod * 100, 0, '%')) +
+        row('Corriente recomendada / máxima', fx(bt.irec, 0, 'A') + ' / ' + fx(bt.imax, 0, 'A')) + row('Ciclos de vida', fx(bt.cycles, 0)) +
+        row('Banco propuesto', M.bat.nsB + ' en serie × ' + M.bat.npB + ' en paralelo = ' + M.bat.count + ' módulo(s), ' + nf(M.bat.nomWh / 1000, 1) + ' kWh nominales') +
+        row('Autonomía', nf(M.bat.autonomyDays, 2) + ' días de uso (' + nf(M.bat.autonomyHours, 1) + ' h con toda la demanda)') + '</tbody></table></div>';
+    }
+    if (pn && M.cfg && M.cfg.ns) {
+      const v = C.panelVoltages(pn, s.site.tMin, s.site.tCellMax);
+      h += '<div class="rp-spec"><h3>Arreglo fotovoltaico</h3><p class="rp-spec__name">' + M.cfg.ns + ' en serie × ' + M.cfg.np + ' cadena(s) en paralelo = ' + M.nInstalled + ' paneles</p><table class="rp-table rp-table--kv"><tbody>' +
+        row('Potencia instalada', nf(M.pdcW / 1000, 2) + ' kWp') +
+        row('Voltaje de operación (Vmp × serie)', nf(M.cfg.ns * pn.vmp, 1) + ' V') +
+        row('Voltaje de circuito abierto en frío (' + nf(s.site.tMin) + ' °C)', nf(M.cfg.ns * v.vocCold, 1) + ' V') +
+        row('Corriente de operación (Imp × paralelo)', nf(M.cfg.np * pn.imp, 2) + ' A') +
+        row('Corriente de cortocircuito (Isc × paralelo)', nf(M.cfg.np * pn.isc, 2) + ' A') +
+        row('Producción estimada', nf(M.energy.genDayKWh, 1) + ' kWh/día · ' + nf(M.energy.genYearKWh, 0) + ' kWh/año') + '</tbody></table></div>';
+    }
+    return h + '</div></section>';
+  }
+
+  /* Barras horizontales: energía diaria por equipo, de mayor a menor. */
+  function consumptionBarsSVG(rows) {
+    const list = rows.filter((r) => r.energyWh > 0).sort((a, b) => b.energyWh - a.energyWh);
+    if (!list.length) return '';
+    const max = list[0].energyWh, W = 640, rowH = 30, left = 190, right = 120, H = list.length * rowH + 8;
+    let g = '';
+    list.forEach((r, i) => {
+      const y = 4 + i * rowH, w = Math.max(2, ((W - left - right) * r.energyWh) / max);
+      g += '<text x="' + (left - 10) + '" y="' + (y + 19) + '" text-anchor="end" class="cb-lbl">' + esc(r.name || '—') + '</text>' +
+        '<rect x="' + left + '" y="' + (y + 5) + '" width="' + w.toFixed(1) + '" height="' + (rowH - 12) + '" rx="4" class="cb-bar' + (i === 0 ? ' cb-bar--top' : '') + '"></rect>' +
+        '<text x="' + (left + w + 8).toFixed(1) + '" y="' + (y + 19) + '" class="cb-val">' + nf(r.energyWh / 1000, 2) + ' kWh · ' + nf(r.share * 100, 0) + ' %</text>';
+    });
+    return '<div class="rp-chart"><svg class="cons-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Energía diaria por equipo">' + g + '</svg></div>';
   }
   function shortUrl(u) {
     try { const x = new URL(u); return x.hostname.replace(/^www\./, '') + (x.pathname.length > 1 ? x.pathname.replace(/\/$/, '') : ''); } catch (e) { return String(u || ''); }
